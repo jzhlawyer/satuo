@@ -1,0 +1,12 @@
+#!/bin/zsh
+# 洒脱启动器:若本地服务未运行则启动,然后打开页面
+DIR="$HOME/.satuo"
+PORT=8866
+
+for i in {1..30}; do
+    /usr/bin/nc -z 127.0.0.1 $PORT 2>/dev/null && break
+    /usr/bin/nohup /usr/bin/python3 "$DIR/server.py" > /tmp/satuo.log 2>&1 &
+    sleep 1
+done
+
+open "http://127.0.0.1:$PORT/"

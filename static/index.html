@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>洒脱</title>
+<style>
+  :root {
+    --bg: #f7f5f1; --panel: #ffffff; --ink: #2b2a26; --sub: #8a857b;
+    --line: #e6e1d8; --accent: #b8563c; --accent-soft: #f6e7e1;
+    --token: #fdf0e6; --token-ink: #a2442a;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body {
+    background: var(--bg); color: var(--ink);
+    font: 14px/1.7 -apple-system, "PingFang SC", "Hiragino Sans GB", sans-serif;
+    height: 100vh; display: flex; flex-direction: column; overflow: hidden;
+  }
+  header {
+    padding: 14px 22px; border-bottom: 1px solid var(--line);
+    display: flex; align-items: baseline; gap: 12px; background: var(--panel);
+  }
+  header h1 { font-size: 20px; letter-spacing: 2px; }
+  header span { color: var(--sub); font-size: 12px; }
+  header .quit { margin-left: auto; }
+  main {
+    flex: 1; display: grid; grid-template-columns: 1fr 1.15fr 300px;
+    gap: 12px; padding: 12px; min-height: 0;
+  }
+  .col {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+    display: flex; flex-direction: column; min-height: 0; overflow: hidden;
+  }
+  .col h2 {
+    font-size: 13px; color: var(--sub); font-weight: 600; letter-spacing: 1px;
+    padding: 10px 14px; border-bottom: 1px solid var(--line);
+    display: flex; align-items: center; gap: 8px;
+  }
+  textarea {
+    flex: 1; border: 0; resize: none; padding: 12px 14px; font: inherit;
+    background: transparent; outline: none; min-height: 0;
+  }
+  #preview { flex: 1; overflow: auto; padding: 12px 14px; white-space: pre-wrap; word-break: break-all; }
+  #preview mark {
+    background: var(--token); color: var(--token-ink); border-radius: 4px;
+    padding: 0 2px; cursor: default;
+  }
+  .bar { padding: 10px 14px; border-top: 1px solid var(--line); display: flex; gap: 8px; flex-wrap: wrap; }
+  button {
+    font: inherit; font-size: 13px; padding: 5px 12px; border-radius: 6px;
+    border: 1px solid var(--line); background: var(--panel); cursor: pointer; color: var(--ink);
+  }
+  button:hover { border-color: var(--accent); color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.primary:hover { opacity: .88; color: #fff; }
+  .opts { padding: 10px 14px; border-top: 1px solid var(--line); font-size: 13px; }
+  .opts details summary { cursor: pointer; color: var(--sub); }
+  .opts .grid { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; }
+  .opts label { display: flex; align-items: center; gap: 4px; color: var(--ink); }
+  #customWords {
+    width: 100%; min-height: 56px; flex: none; margin-top: 8px;
+    border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font-size: 12px;
+  }
+  #entities { flex: 1; overflow: auto; padding: 8px 10px; }
+  .etype { margin-bottom: 10px; }
+  .etype h3 { font-size: 12px; color: var(--sub); font-weight: 600; padding: 2px 4px; }
+  .ent {
+    display: flex; align-items: center; gap: 6px; padding: 4px 6px;
+    border-radius: 6px; font-size: 13px;
+  }
+  .ent:hover { background: var(--bg); }
+  .ent .tok { color: var(--token-ink); white-space: nowrap; }
+  .ent .orig { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ent .keep { font-size: 12px; color: var(--sub); border: 0; padding: 0 4px; }
+  .ent.kept .orig { text-decoration: line-through; color: var(--sub); }
+  .empty { color: var(--sub); font-size: 13px; padding: 12px; text-align: center; }
+  #restoreBox textarea { flex: none; height: 90px; border: 1px solid var(--line); border-radius: 6px; margin: 8px 0; padding: 8px; font-size: 12px; }
+  .hint { font-size: 12px; color: var(--sub); padding: 0 14px 8px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>洒脱</h1>
+  <span>本地脱敏工具 · 所有处理均在本机完成,内容不出这台电脑</span>
+  <button class="quit" onclick="quitApp()">退出</button>
+</header>
+<main>
+  <!-- 左:输入 -->
+  <section class="col">
+    <h2>原文
+      <span style="margin-left:auto"></span>
+      <button onclick="fileInput.click()">导入文件</button>
+      <input type="file" id="fileInput" accept=".txt,.md,.docx" hidden>
+    </h2>
+    <textarea id="src" placeholder="粘贴或导入需要脱敏的合同、判决书、文章、笔记……"></textarea>
+    <div class="opts">
+      <details>
+        <summary>识别类型与自定义词表</summary>
+        <div class="grid" id="typeToggles"></div>
+        <textarea id="customWords" placeholder="自定义词表:每行一个词,可选「词=标签」。&#10;例如:&#10;张三=姓名&#10;某某科技有限公司=机构"></textarea>
+      </details>
+    </div>
+    <div class="bar">
+      <button class="primary" onclick="run()">开始脱敏</button>
+      <button onclick="src.value='';run()">清空</button>
+    </div>
+  </section>
+
+  <!-- 中:脱敏预览 -->
+  <section class="col">
+    <h2>脱敏预览</h2>
+    <div id="preview"><div class="empty">脱敏结果会显示在这里</div></div>
+    <div class="bar">
+      <button onclick="copyResult()">复制结果</button>
+      <button onclick="download(resultText(),'脱敏结果.txt')">下载文本</button>
+      <button onclick="downloadMapping()">下载映射表</button>
+    </div>
+    <details id="restoreBox" style="border-top:1px solid var(--line);padding:10px 14px">
+      <summary style="cursor:pointer;color:var(--sub);font-size:13px">还原(需要映射表)</summary>
+      <textarea id="restoreSrc" placeholder="粘贴脱敏后的文本"></textarea>
+      <div style="display:flex;gap:8px;align-items:center">
+        <button onclick="mappingInput.click()">选择映射表 JSON</button>
+        <input type="file" id="mappingInput" accept=".json" hidden>
+        <button onclick="doRestore()">还原</button>
+        <button onclick="copyText(document.getElementById('restoreOut').value)">复制</button>
+      </div>
+      <textarea id="restoreOut" readonly placeholder="还原结果" style="height:70px"></textarea>
+    </details>
+  </section>
+
+  <!-- 右:识别结果 -->
+  <section class="col">
+    <h2>识别结果</h2>
+    <div id="entities"><div class="empty">尚未识别</div></div>
+    <div class="hint">「保留」可将该项从脱敏中排除。映射表是还原的唯一依据,请妥善保管、不要外发。</div>
+  </section>
+</main>
+
+<script>
+const TOGGLES = [
+  ["id_card","证件",true], ["phone","电话",true], ["email","邮箱",true],
+  ["bank_card","银行卡",true], ["uscc","信用代码",true], ["case_number","案号",true],
+  ["plate","车牌",true], ["ip","IP",true],
+  ["org","机构(后缀匹配)",true], ["person_hint","称谓人名",true],
+  ["address","地址",false], ["money","金额",false], ["date","日期",false],
+];
+const src = document.getElementById('src');
+const preview = document.getElementById('preview');
+const entitiesBox = document.getElementById('entities');
+let lastMapping = {}, lastEntities = [], keptTokens = new Set(), lastRawRedacted = '';
+
+// 生成开关
+const toggleBox = document.getElementById('typeToggles');
+for (const [key, label, on] of TOGGLES) {
+  const lab = document.createElement('label');
+  lab.innerHTML = `<input type="checkbox" data-key="${key}" ${on?'checked':''}> ${label}`;
+  toggleBox.appendChild(lab);
+}
+document.getElementById('fileInput').addEventListener('change', importFile);
+document.getElementById('mappingInput').addEventListener('change', loadMappingFile);
+
+function enabledTypes() {
+  const o = {};
+  toggleBox.querySelectorAll('input').forEach(i => o[i.dataset.key] = i.checked);
+  return o;
+}
+function customWords() {
+  return document.getElementById('customWords').value.split('\n')
+    .map(l => l.trim()).filter(Boolean).map(l => {
+      const [w, tag] = l.split('=').map(s => s.trim());
+      return { word: w, label: tag || '自定义' };
+    });
+}
+async function api(path, body) {
+  const r = await fetch(path, { method: 'POST', body: JSON.stringify(body) });
+  const j = await r.json();
+  if (j.error) throw new Error(j.error);
+  return j;
+}
+
+let debounce;
+src.addEventListener('input', () => { clearTimeout(debounce); debounce = setTimeout(run, 600); });
+
+async function run() {
+  const text = src.value;
+  if (!text.trim()) { preview.innerHTML = '<div class="empty">脱敏结果会显示在这里</div>'; entitiesBox.innerHTML = '<div class="empty">尚未识别</div>'; lastMapping = {}; lastEntities = []; return; }
+  let res;
+  try { res = await api('/api/redact', { text, enabled_types: enabledTypes(), custom_words: customWords() }); }
+  catch (e) { preview.innerHTML = '<div class="empty">识别失败:' + e.message + '</div>'; return; }
+  lastMapping = res.mapping; lastEntities = res.entities; lastRawRedacted = res.redacted;
+  renderPreview(); renderEntities();
+}
+function resultText() {
+  let t = lastRawRedacted;
+  for (const tok of keptTokens) t = t.split(tok).join(lastMapping[tok]);
+  return t;
+}
+function renderPreview() {
+  const t = resultText();
+  if (!t) return;
+  const esc = t.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  preview.innerHTML = esc.replace(/〔[^〕]+〕/g, m => {
+    const orig = (lastMapping[m] || '').replace(/"/g,'&quot;');
+    return `<mark title="${orig}">${m}</mark>`;
+  });
+}
+function renderEntities() {
+  if (!lastEntities.length) { entitiesBox.innerHTML = '<div class="empty">没有识别到敏感信息</div>'; return; }
+  const groups = {};
+  for (const e of lastEntities) (groups[e.label] = groups[e.label] || []).push(e);
+  entitiesBox.innerHTML = '';
+  for (const [label, list] of Object.entries(groups)) {
+    const g = document.createElement('div'); g.className = 'etype';
+    g.innerHTML = `<h3>${label}(${list.length})</h3>`;
+    for (const e of list) {
+      const row = document.createElement('div');
+      row.className = 'ent' + (keptTokens.has(e.token) ? ' kept' : '');
+      row.innerHTML = `<span class="tok">${e.token}</span><span class="orig" title="${e.original.replace(/"/g,'&quot;')}">${e.original}</span>
+        <span style="color:var(--sub);font-size:12px">×${e.count}</span>
+        <button class="keep">${keptTokens.has(e.token) ? '恢复脱敏' : '保留'}</button>`;
+      row.querySelector('.keep').onclick = () => {
+        keptTokens.has(e.token) ? keptTokens.delete(e.token) : keptTokens.add(e.token);
+        renderPreview(); renderEntities();
+      };
+      g.appendChild(row);
+    }
+    entitiesBox.appendChild(g);
+  }
+}
+
+async function importFile(e) {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  if (/\.(txt|md)$/i.test(f.name)) { src.value = await f.text(); run(); return; }
+  const buf = await f.arrayBuffer();
+  const r = await fetch('/api/import?filename=' + encodeURIComponent(f.name), { method: 'POST', body: buf });
+  const j = await r.json();
+  if (j.error) { alert(j.error); return; }
+  src.value = j.text; run();
+}
+
+function copyResult() { copyText(resultText()); }
+function copyText(t) { navigator.clipboard.writeText(t || ''); }
+function download(text, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
+  a.download = name; a.click(); URL.revokeObjectURL(a.href);
+}
+function downloadMapping() {
+  download(JSON.stringify(lastMapping, null, 2), '洒脱映射表.json');
+}
+
+let restoreMapping = null;
+async function loadMappingFile(e) {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  restoreMapping = JSON.parse(await f.text());
+}
+async function doRestore() {
+  const map = restoreMapping || lastMapping;
+  if (!map || !Object.keys(map).length) { alert('请先选择映射表 JSON'); return; }
+  const j = await api('/api/restore', { text: document.getElementById('restoreSrc').value, mapping: map });
+  document.getElementById('restoreOut').value = j.restored;
+}
+
+async function quitApp() {
+  if (!confirm('停止本地服务并退出洒脱?')) return;
+  try { await api('/api/shutdown', {}); } catch (e) {}
+  document.body.innerHTML = '<div style="margin:auto;padding:40vh;color:#8a857b;text-align:center">洒脱已停止,可以关闭这个页面了</div>';
+}
+</script>
+</body>
+</html>
